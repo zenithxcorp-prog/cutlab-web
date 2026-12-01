@@ -55,12 +55,23 @@ Return ONLY valid JSON:
         if (logBuffer.length > 160) logBuffer.shift();
       }
     });
-    const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
-    await ff.load({
-      classWorkerURL: new URL("./vendor/814.ffmpeg.js", window.location.href).href,
-      coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, "text/javascript"),
-      wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, "application/wasm"),
-    });
+    const coreUrl = new URL("./vendor/ffmpeg-core.js", window.location.href).href;
+    const wasmUrl = new URL("./vendor/ffmpeg-core.wasm", window.location.href).href;
+    const workerUrl = new URL("./vendor/814.ffmpeg.js", window.location.href).href;
+    try {
+      await ff.load({
+        classWorkerURL: workerUrl,
+        coreURL: coreUrl,
+        wasmURL: wasmUrl,
+      });
+    } catch (_) {
+      const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
+      await ff.load({
+        classWorkerURL: workerUrl,
+        coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, "text/javascript"),
+        wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, "application/wasm"),
+      });
+    }
     ffmpeg = ff;
     return ff;
   }
