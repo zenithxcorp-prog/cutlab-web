@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CutLab Studio — Client-Side AI Video Editor</title>
+<link rel="manifest" href="/manifest.json" />
+<meta name="theme-color" content="#09090b" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#09090b; --surface:#111114; --elevated:#18181c; --border:#27272a; --border-hi:#3f3f46; --text:#fafafa; --muted:#a1a1aa; --dim:#71717a; --ok:#22c55e; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif; font-size:14px; line-height:1.5; padding-bottom:56px; }
+  header { position:sticky; top:0; z-index:30; background:rgba(9,9,11,0.88); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:700; font-size:15px; letter-spacing:-0.02em; }
+  .mark { width:22px; height:22px; border-radius:6px; background:var(--text); color:var(--bg); display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; font-family:ui-monospace,monospace; }
+  .key-btn { background:var(--elevated); color:var(--muted); border:1px solid var(--border); border-radius:99px; padding:6px 11px; font-size:12px; font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .key-btn.ok { color:var(--text); border-color:#166534; background:#052e16; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--dim); } .key-btn.ok .dot { background:var(--ok); }
+  .wrap { max-width:680px; margin:0 auto; padding:16px; }
+  .drawer { display:none; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:16px; }
+  .drawer.open { display:block; }
+  .drawer-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:13px; font-weight:600; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--surface); border:1px solid var(--border); padding:4px; border-radius:11px; margin-bottom:16px; }
+  .seg button { background:transparent; color:var(--muted); border:none; border-radius:8px; padding:9px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+  .seg button.active { background:var(--elevated); color:var(--text); box-shadow:inset 0 0 0 1px var(--border-hi); }
+  .page { display:none; } .page.active { display:block; }
+  .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .panel-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--dim); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+  .drop { display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--elevated); border:1px dashed var(--border-hi); border-radius:10px; padding:13px 14px; cursor:pointer; }
+  .drop.has-file { border-style:solid; border-color:#3f3f46; background:#141418; } .drop input[type=file] { display:none; }
+  .drop-main { min-width:0; } .drop-title { font-size:13px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .drop-sub { font-size:11px; color:var(--dim); margin-top:2px; }
+  .drop-tag { font-size:11px; font-weight:600; color:var(--muted); background:var(--surface); border:1px solid var(--border); padding:4px 9px; border-radius:6px; flex-shrink:0; }
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  @media (max-width:480px) { .grid-2 { grid-template-columns:1fr; } }
+  label.field { display:block; font-size:12px; color:var(--muted); margin:12px 0 5px; font-weight:500; }
+  input[type=text], input[type=password], select, textarea { width:100%; background:var(--elevated); color:var(--text); border:1px solid var(--border); border-radius:9px; padding:10px 12px; font-size:13px; font-family:inherit; outline:none; }
+  textarea { min-height:66px; resize:vertical; }
+  .btn { border:none; border-radius:9px; padding:10px 14px; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; }
+  .btn.primary { background:var(--text); color:var(--bg); width:100%; padding:12px; font-size:14px; margin-top:14px; }
+  .btn.primary:disabled { opacity:0.45; cursor:not-allowed; }
+  .btn.ghost { background:var(--elevated); color:var(--text); border:1px solid var(--border); }
+  .btn.danger { background:#2a1215; color:#fca5a5; border:1px solid #5c1d24; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .prog-track { height:4px; background:var(--elevated); border-radius:99px; overflow:hidden; margin:10px 0 8px; }
+  .prog-fill { height:100%; width:0%; background:var(--text); transition:width 0.35s ease; }
+  .mono { font-family:ui-monospace,monospace; font-size:12px; } .status-line { font-size:12px; color:var(--muted); }
+  .err-box { background:#1c1012; border:1px solid #5c1d24; color:#fecaca; border-radius:10px; padding:12px; font-size:13px; margin-bottom:12px; }
+  .player-stage { position:relative; border-radius:10px; overflow:hidden; background:#000; border:1px solid var(--border); }
+  video { width:100%; max-height:480px; display:block; background:#000; }
+  .vn-hud { display:none; position:absolute; top:10px; left:10px; right:10px; z-index:12; background:rgba(14,14,18,0.92); backdrop-filter:blur(10px); border:1px solid #f59e0b; border-left:4px solid #f59e0b; border-radius:10px; padding:10px 12px; color:#fafafa; }
+  .vn-hud.show { display:block; } .vn-hud-top { display:flex; justify-content:space-between; margin-bottom:4px; }
+  .vn-hud-tag { font-size:10px; font-weight:800; color:#fcd34d; text-transform:uppercase; font-family:ui-monospace,monospace; }
+  .vn-hud-title { font-size:13px; font-weight:700; margin-bottom:3px; }
+  .vn-hud-menu { font-size:11px; color:#fbbf24; font-family:ui-monospace,monospace; margin-bottom:4px; }
+  .vn-hud-step { font-size:12px; color:#e4e4e7; }
+  .vn-hud-btn { margin-top:8px; background:#fafafa; color:#09090b; border:none; border-radius:7px; padding:6px 11px; font-size:12px; font-weight:700; cursor:pointer; }
+  .hud-bar { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .hud-toggle { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); cursor:pointer; }
+  .meta-strip { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .chip { font-size:11px; font-family:ui-monospace,monospace; padding:3px 8px; border-radius:6px; background:var(--elevated); border:1px solid var(--border); color:var(--muted); }
+  .chip.ok { color:#86efac; border-color:#166534; background:#052e16; }
+  .vn-card { background:var(--elevated); border:1px solid var(--border); border-radius:10px; padding:12px; margin-top:8px; }
+  .vn-top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+  .vn-title { font-weight:600; font-size:13px; }
+  .ts-chip { background:#271f0e; color:#fcd34d; border:1px solid #574115; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:700; font-family:ui-monospace,monospace; cursor:pointer; }
+  .vn-menu { font-size:11px; color:var(--muted); font-family:ui-monospace,monospace; margin-bottom:6px; }
+  .vn-steps { margin:0; padding-left:17px; font-size:12px; color:#d4d4d8; } .vn-fb { font-size:11px; color:var(--dim); margin-top:6px; }
+  details { margin-top:12px; } summary { font-size:12px; color:var(--dim); cursor:pointer; }
+  pre { background:#050507; border:1px solid var(--border); border-radius:8px; padding:10px; font-size:11px; color:var(--muted); overflow-x:auto; max-height:200px; }
+  .toast { font-size:12px; color:var(--ok); margin-top:8px; min-height:16px; }
+  .note-bar { font-size:11px; color:var(--dim); text-align:center; margin-bottom:12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">CL</span> CutLab Studio</div>
+  <button id="keyToggleBtn" class="key-btn" onclick="toggleDrawer()">
+    <span class="dot"></span><span id="keyBadgeText">Set API Key</span>
+  </button>
+</header>
+
+<div class="wrap">
+  <div class="note-bar">Runs 100% on your device browser · Best in Google Chrome</div>
+
+  <div id="keyDrawer" class="drawer">
+    <div class="drawer-head">
+      <span>Gemini API Key (Saved only in your browser)</span>
+      <button class="btn ghost" style="padding:4px 8px;font-size:11px" onclick="toggleDrawer()">Close</button>
+    </div>
+    <div class="row">
+      <input id="geminiKey" type="password" placeholder="Paste Gemini API key (AIza...)" style="flex:1" />
+      <button class="btn ghost" onclick="saveKey()">Save & Test</button>
+      <button class="btn danger" onclick="clearKey()">Clear</button>
+    </div>
+    <div id="keyMsg" class="status-line" style="margin-top:8px"></div>
+  </div>
+
+  <div class="seg">
+    <button id="tabCopy" class="active" onclick="switchPage('copy')">Style Transfer</button>
+    <button id="tabAuto" onclick="switchPage('auto')">Auto Pro Edit</button>
+  </div>
+
+  <section id="pageCopy" class="page active">
+    <div class="panel">
+      <div class="panel-label"><span>01 · Reference Style</span><span>Sample Video</span></div>
+      <label class="drop" id="dropSample">
+        <div class="drop-main">
+          <div class="drop-title" id="sampleName">Select edited reference video</div>
+          <div class="drop-sub">AI watches this to replicate pacing, grade & graphics</div>
+        </div>
+        <span class="drop-tag">Browse</span>
+        <input id="sampleVideo" type="file" accept="video/*" onchange="updateDrop(this,'dropSample','sampleName','Select edited reference video')" />
+      </label>
+      <label class="field">Or reuse a saved style profile</label>
+      <select id="savedStyleSelect"><option value="">Use uploaded reference video above</option></select>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label"><span>02 · Target Media</span><span>Raw Footage</span></div>
+      <label class="drop" id="dropRaw">
+        <div class="drop-main">
+          <div class="drop-title" id="rawName">Select raw video to edit</div>
+          <div class="drop-sub">Processed locally in your browser via FFmpeg</div>
+        </div>
+        <span class="drop-tag">Browse</span>
+        <input id="rawVideo" type="file" accept="video/*" onchange="updateDrop(this,'dropRaw','rawName','Select raw video to edit')" />
+      </label>
+      <div class="grid-2">
+        <div>
+          <label class="field">Background Music (Optional)</label>
+          <label class="drop" id="dropMusic" style="padding:9px 11px">
+            <div class="drop-main"><div class="drop-title" id="musicName" style="font-size:12px">Add audio track</div></div>
+            <span class="drop-tag">Audio</span>
+            <input id="musicFile" type="file" accept="audio/*" onchange="updateDrop(this,'dropMusic','musicName','Add audio track')" />
+          </label>
+        </div>
+        <div>
+          <label class="field">Aspect Ratio</label>
+          <select id="aspectRatio">
+            <option value="auto">Auto (Match Footage)</option>
+            <option value="9:16">9:16 · Reels / Shorts</option>
+            <option value="16:9">16:9 · YouTube</option>
+            <option value="1:1">1:1 · Square</option>
+          </select>
+        </div>
+      </div>
+      <label class="field">Director Notes (Optional)</label>
+      <textarea id="extraInstr" placeholder="e.g. Strong 3s hook, cut pauses, crisp captions..."></textarea>
+      <button id="genBtn" class="btn primary" onclick="startStyleCopyEdit()">Generate Edited Video</button>
+    </div>
+  </section>
+  <section id="pageAuto" class="page">
+    <div class="panel">
+      <div class="panel-label"><span>01 · Pro Preset</span><span>No Reference Needed</span></div>
+      <label class="field" style="margin-top:0">Editing Direction</label>
+      <select id="proPreset">
+        <option value="auto_best">Auto Best AI — Let AI pick the ideal style</option>
+        <option value="viral_dark_neon">Viral Dark-Neon — Glow cards, charts, flashes & SFX</option>
+        <option value="talking_head_pro">Talking Head Pro — Silence cuts, punch-zooms & captions</option>
+        <option value="cinematic_story">Cinematic Story — Warm film look, vignette & dissolves</option>
+        <option value="high_energy_montage">High-Energy Montage — Fast cuts, wipes & punchy hits</option>
+        <option value="minimal_clean">Minimal Clean — Natural grade & crisp pacing</option>
+      </select>
+    </div>
+    <div class="panel">
+      <div class="panel-label"><span>02 · Raw Clips</span><span>Single or Multi-Clip</span></div>
+      <label class="drop" id="dropAutoRaw">
+        <div class="drop-main">
+          <div class="drop-title" id="autoRawName">Select one or more raw videos</div>
+          <div class="drop-sub">AI watches footage, cuts pauses & renders clean MP4</div>
+        </div>
+        <span class="drop-tag">Browse</span>
+        <input id="autoRawVideos" type="file" accept="video/*" multiple onchange="updateDrop(this,'dropAutoRaw','autoRawName','Select one or more raw videos')" />
+      </label>
+      <div class="grid-2">
+        <div>
+          <label class="field">Background Music (Optional)</label>
+          <label class="drop" id="dropAutoMusic" style="padding:9px 11px">
+            <div class="drop-main"><div class="drop-title" id="autoMusicName" style="font-size:12px">Add audio track</div></div>
+            <span class="drop-tag">Audio</span>
+            <input id="autoMusicFile" type="file" accept="audio/*" onchange="updateDrop(this,'dropAutoMusic','autoMusicName','Add audio track')" />
+          </label>
+        </div>
+        <div>
+          <label class="field">Aspect Ratio</label>
+          <select id="autoAspectRatio">
+            <option value="auto">Auto (Match Footage)</option>
+            <option value="9:16">9:16 · Reels / Shorts</option>
+            <option value="16:9">16:9 · YouTube</option>
+            <option value="1:1">1:1 · Square</option>
+          </select>
+        </div>
+      </div>
+      <label class="field">Creative Prompt (Optional)</label>
+      <textarea id="autoInstr" placeholder="e.g. Cut boring pauses, hook hard in first 3s..."></textarea>
+      <button id="autoGenBtn" class="btn primary" onclick="startAutoProEdit()">Run Auto Pro Edit</button>
+    </div>
+  </section>
+
+  <div id="progressCard" class="panel" style="display:none">
+    <div class="panel-label"><span>Browser Render Pipeline</span><span id="progPct" class="mono">0%</span></div>
+    <div class="prog-track"><div id="progBar" class="prog-fill"></div></div>
+    <div id="progText" class="status-line">Initializing...</div>
+  </div>
+
+  <div id="resultCard" class="panel" style="display:none">
+    <div class="panel-label"><span id="resHeading">Output</span><span id="resStatusChip" class="chip">Ready</span></div>
+    <div id="errBanner" class="err-box" style="display:none"></div>
+    <div id="videoSection" style="display:none">
+      <div id="qaPills" class="meta-strip"></div>
+      <div class="hud-bar">
+        <label class="hud-toggle"><input id="liveHudOn" type="checkbox" checked /> Live In-Video VN Director</label>
+        <label class="hud-toggle"><input id="autoPauseHud" type="checkbox" checked /> Auto-Pause at VN steps</label>
+      </div>
+      <div class="player-stage">
+        <div id="vnHud" class="vn-hud">
+          <div class="vn-hud-top"><span class="vn-hud-tag" id="hudTag">VN ACTION</span><span class="vn-hud-tag" id="hudTime">0.0s</span></div>
+          <div class="vn-hud-title" id="hudTitle"></div>
+          <div class="vn-hud-menu" id="hudMenu"></div>
+          <div class="vn-hud-step" id="hudStep"></div>
+          <button class="vn-hud-btn" onclick="continueAfterHud()">Done · Continue Video</button>
+        </div>
+        <video id="resVideo" controls playsinline></video>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <a id="downloadBtn" class="btn primary" style="margin-top:0;flex:1" download>Download Clean MP4</a>
+        <button class="btn ghost" onclick="copyVnGuide()">Copy VN Guide</button>
+        <button class="btn ghost" onclick="copyStyleSummary()">Copy Summary</button>
+      </div>
+      <div id="copyToast" class="toast"></div>
+    </div>
+    <div id="vnSection" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+      <div class="panel-label"><span>VN Video Editor Handoff</span><span>Tap timestamp to seek</span></div>
+      <div id="vnGuideList"></div>
+    </div>
+    <div id="summarySection" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+      <div class="panel-label"><span id="styleSummaryTitle">Edit Breakdown</span></div>
+      <div id="styleSummaryText" style="font-size:13px;color:var(--muted)"></div>
+    </div>
+    <details id="logDetails"><summary>Diagnostics & FFmpeg Log</summary><pre id="logBox"></pre></details>
+  </div>
+</div>
+
+<script src="./vendor/ffmpeg.js"></script>
+<script src="./vendor/util.js"></script>
+<script src="./engine.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
